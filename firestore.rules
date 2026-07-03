@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isUserAdmin() {
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Settings
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isUserAdmin();
+    }
+
+    // Users
+    match /users/{userId} {
+      allow read, list: if (resource != null && resource.data.role == 'admin') || 
+                           (isSignedIn() && (request.auth.uid == userId || isUserAdmin()));
+      allow create: if isSignedIn() && (request.auth.uid == userId || isUserAdmin());
+      allow update: if isSignedIn() && (request.auth.uid == userId || isUserAdmin());
+      allow delete: if isUserAdmin();
+    }
+
+    // Apartments
+    match /apartments/{apartmentId} {
+      allow read, list: if true;
+      allow write: if isUserAdmin();
+    }
+
+    // Rooms
+    match /rooms/{roomId} {
+      allow read, list: if isSignedIn();
+      allow write: if isUserAdmin();
+    }
+
+    // Apartment Requests
+    match /apartmentRequests/{requestId} {
+      allow read, list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isUserAdmin());
+      allow create: if isSignedIn() && request.resource.data.customerId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.customerId == request.auth.uid || isUserAdmin());
+      allow delete: if isUserAdmin();
+    }
+
+    // Electricity Bills
+    match /electricityBills/{billId} {
+      allow read, list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isUserAdmin());
+      allow write: if isUserAdmin();
+    }
+
+    // Payments
+    match /payments/{paymentId} {
+      allow read, list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isUserAdmin());
+      allow write: if isUserAdmin();
+    }
+
+    // Complaints
+    match /complaints/{complaintId} {
+      allow read, list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isUserAdmin());
+      allow create: if isSignedIn() && request.resource.data.customerId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.customerId == request.auth.uid || isUserAdmin());
+      allow delete: if isUserAdmin();
+    }
+
+    // Verification Documents
+    match /verificationDocuments/{docId} {
+      allow read, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isUserAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isUserAdmin());
+      allow delete: if isUserAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow read, list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.userId == 'all' || isUserAdmin());
+      allow write: if isUserAdmin();
+    }
+
+    // Audit Logs
+    match /audit_logs/{logId} {
+      allow read, list, write: if isUserAdmin();
+    }
+  }
+}
